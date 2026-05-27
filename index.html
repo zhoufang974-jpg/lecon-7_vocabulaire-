@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交通 - Cartes flash</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .title {
+            text-align: center;
+            color: #2d3748;
+            margin: 30px 0;
+            font-size: 32px;
+            font-weight: 600;
+        }
+        .control-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .control-btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 8px;
+            background-color: #38b2ac;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        .control-btn:hover {
+            background-color: #319795;
+        }
+        .count-display {
+            font-size: 18px;
+            color: #2d3748;
+            margin-bottom: 30px;
+            padding: 10px 20px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .cards-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 25px;
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 40px;
+        }
+        .card-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .card {
+            perspective: 1500px;
+            width: 100%;
+            height: 160px;
+            cursor: pointer;
+            opacity: 1;
+            transition: all 0.5s ease;
+        }
+        .card.remembered {
+            opacity: 0.5;
+            filter: grayscale(70%);
+            cursor: not-allowed;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            border-radius: 12px;
+        }
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            text-align: center;
+        }
+        .card-front {
+            background-color: #4299e1;
+            color: white;
+        }
+        .card-back {
+            background-color: white;
+            color: #333;
+            transform: rotateY(180deg);
+            border: 2px solid #eee;
+        }
+        .hanzi {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            white-space: normal;
+            line-height: 1.2;
+        }
+        .pinyin {
+            font-size: 16px;
+            color: #4a5568;
+            margin-bottom: 6px;
+        }
+        .french {
+            font-size: 14px;
+            color: #2d3748;
+            font-style: italic;
+        }
+        .remember-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background-color: #48bb78;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+            width: 100px;
+            flex-shrink: 0;
+        }
+        .remember-btn:hover {
+            background-color: #38a169;
+        }
+        .remember-btn.remembered {
+            background-color: #718096;
+            cursor: not-allowed;
+        }
+        .pagination {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .page-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background-color: #4299e1;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .page-btn:disabled {
+            background-color: #cbd5e0;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">交通</h1>
+
+    <div class="control-group">
+        <button class="control-btn" id="flipAllBtn">全部翻面</button>
+        <button class="control-btn" id="shuffleBtn">打乱顺序</button>
+        <button class="control-btn" id="resetAllBtn">全部重置</button>
+    </div>
+
+    <div class="count-display">
+        已记住：<span id="rememberedCount">0</span> / <span id="totalCount">0</span> 个生词
+    </div>
+
+    <div class="cards-container" id="cardsContainer"></div>
+
+    <div class="pagination">
+        <button class="page-btn" id="prevPageBtn" disabled>上一页</button>
+        <button class="page-btn" id="nextPageBtn">下一页</button>
+    </div>
+
+    <script>
+        const vocabData = [
+            { hanzi: "交通", pinyin: "jiāotōng", french: "transport" },
+            { hanzi: "工具", pinyin: "gōngjù", french: "outil" },
+            { hanzi: "汽车", pinyin: "qìchē", french: "voiture" },
+            { hanzi: "自行车", pinyin: "zìxíngchē", french: "vélo" },
+            { hanzi: "飞机", pinyin: "fēijī", french: "avion" },
+            { hanzi: "巴士", pinyin: "bāshì", french: "bus" },
+            { hanzi: "地铁", pinyin: "dìtiě", french: "métro" },
+            { hanzi: "轻轨", pinyin: "qīngguǐ", french: "tramway" },
+            { hanzi: "火车", pinyin: "huǒchē", french: "train" },
+            { hanzi: "摩托车", pinyin: "mótuōchē", french: "moto" },
+            { hanzi: "公共", pinyin: "gōnggòng", french: "public" },
+            { hanzi: "堵", pinyin: "dǔ", french: "embouteillé" },
+            { hanzi: "路", pinyin: "lù", french: "route" },
+            { hanzi: "站", pinyin: "zhàn", french: "station/arrêt" },
+            { hanzi: "坐", pinyin: "zuò", french: "s’asseoir / prendre" },
+            { hanzi: "座位", pinyin: "zuòwèi", french: "siège" },
+            { hanzi: "票", pinyin: "piào", french: "billet" },
+            { hanzi: "送", pinyin: "sòng", french: "accompagner / livrer" },
+            { hanzi: "打车", pinyin: "dǎchē", french: "prendre un taxi" },
+            { hanzi: "比较", pinyin: "bǐjiào", french: "relativement" },
+            { hanzi: "出发", pinyin: "chūfā", french: "partir" },
+            { hanzi: "小心", pinyin: "xiǎoxīn", french: "faire attention" },
+            { hanzi: "行李", pinyin: "xíngli", french: "bagages" },
+            { hanzi: "欧洲", pinyin: "Ōuzhōu", french: "Europe" },
+            { hanzi: "选择", pinyin: "xuǎnzé", french: "choisir/choix" },
+            { hanzi: "廉价", pinyin: "liánjià", french: "prix bas" },
+            { hanzi: "起飞", pinyin: "qǐfēi", french: "décoller" },
+            { hanzi: "降落", pinyin: "jiàngluò", french: "atterrir" },
+            { hanzi: "机场", pinyin: "jīchǎng", french: "aéroport" },
+            { hanzi: "城市", pinyin: "chéngshì", french: "ville" },
+            { hanzi: "乡村", pinyin: "xiāngcūn", french: "campagne" },
+            { hanzi: "航空", pinyin: "hángkōng", french: "aviation" },
+            { hanzi: "比价", pinyin: "bǐjià", french: "comparer les prix" },
+            { hanzi: "网站", pinyin: "wǎngzhàn", french: "site web" },
+            { hanzi: "订票", pinyin: "dìngpiào", french: "réserver un billet" },
+            { hanzi: "直接", pinyin: "zhíjiē", french: "directement" },
+            { hanzi: "旅行 / 旅游", pinyin: "lǚxíng / lǚyóu", french: "voyager" },
+            { hanzi: "几乎", pinyin: "jīhū", french: "presque" },
+            { hanzi: "提前", pinyin: "tíqián", french: "à l’avance" },
+            { hanzi: "抢手", pinyin: "qiǎngshǒu", french: "très demandé" },
+            { hanzi: "建议", pinyin: "jiànyì", french: "conseiller" },
+            { hanzi: "尽早", pinyin: "jìnzǎo", french: "le plus tôt possible" },
+            { hanzi: "发达", pinyin: "fādá", french: "développé" },
+            { hanzi: "或者", pinyin: "huòzhě", french: "ou" },
+            { hanzi: "搭乘", pinyin: "dāchéng", french: "emprunter / prendre" },
+            { hanzi: "目的地", pinyin: "mùdìdì", french: "destination" },
+            { hanzi: "租", pinyin: "zū", french: "louer" },
+            { hanzi: "借", pinyin: "jiè", french: "emprunter" },
+            { hanzi: "景点", pinyin: "jǐngdiǎn", french: "site touristique" },
+            { hanzi: "方式", pinyin: "fāngshì", french: "manière" },
+            { hanzi: "信息", pinyin: "xìnxī", french: "information" },
+            { hanzi: "包括", pinyin: "bāokuò", french: "inclure" },
+            { hanzi: "特定", pinyin: "tèdìng", french: "spécifique" },
+            { hanzi: "无限", pinyin: "wúxiàn", french: "illimité" },
+            { hanzi: "甚至", pinyin: "shènzhì", french: "même" },
+            { hanzi: "自己", pinyin: "zìjǐ", french: "soi‑même" },
+            { hanzi: "驾驶", pinyin: "jiàshǐ", french: "conduire" },
+            { hanzi: "限制", pinyin: "xiànzhì", french: "limiter" },
+            { hanzi: "未", pinyin: "wèi", french: "ne pas / pas encore" },
+            { hanzi: "支付", pinyin: "zhīfù", french: "payer" }
+        ];
+
+        const PAGE_SIZE = 30;
+        let currentPage = 1;
+        let shuffledData = [...vocabData];
+        let rememberedSet = new Set();
+        let totalVocabCount = vocabData.length;
+
+        const cardsContainer = document.getElementById('cardsContainer');
+        const flipAllBtn = document.getElementById('flipAllBtn');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const resetAllBtn = document.getElementById('resetAllBtn');
+        const prevPageBtn = document.getElementById('prevPageBtn');
+        const nextPageBtn = document.getElementById('nextPageBtn');
+        const rememberedCountElem = document.getElementById('rememberedCount');
+        const totalCountElem = document.getElementById('totalCount');
+
+        totalCountElem.textContent = totalVocabCount;
+
+        function createCard(vocab, index) {
+            const cardId = `card-${index}`;
+            const isRemembered = rememberedSet.has(index) ? 'remembered' : '';
+
+            return `
+                <div class="card-wrapper">
+                    <div class="card ${isRemembered}" id="${cardId}" data-index="${index}">
+                        <div class="card-inner">
+                            <div class="card-front">
+                                <div class="hanzi">${vocab.hanzi}</div>
+                            </div>
+                            <div class="card-back">
+                                <div class="pinyin">${vocab.pinyin}</div>
+                                <div class="french">${vocab.french}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="remember-btn ${isRemembered}" data-index="${index}">记住了</button>
+                </div>
+            `;
+        }
+
+        function renderCards() {
+            const startIndex = (currentPage - 1) * PAGE_SIZE;
+            const endIndex = Math.min(startIndex + PAGE_SIZE, shuffledData.length);
+            const currentPageData = shuffledData.slice(startIndex, endIndex);
+
+            cardsContainer.innerHTML = '';
+            currentPageData.forEach((vocab, localIndex) => {
+                const globalIndex = startIndex + localIndex;
+                cardsContainer.innerHTML += createCard(vocab, globalIndex);
+            });
+
+            bindCardEvents();
+            prevPageBtn.disabled = currentPage === 1;
+            nextPageBtn.disabled = endIndex >= shuffledData.length;
+        }
+
+        function bindCardEvents() {
+            document.querySelectorAll('.card').forEach(card => {
+                card.addEventListener('click', function(e) {
+                    if (!this.classList.contains('remembered') && !e.target.classList.contains('remember-btn')) {
+                        this.classList.toggle('flipped');
+                    }
+                });
+            });
+
+            document.querySelectorAll('.remember-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    if (rememberedSet.has(index)) return;
+
+                    rememberedSet.add(index);
+                    const card = document.getElementById(`card-${index}`);
+                    if (card) card.classList.add('remembered');
+                    this.classList.add('remembered');
+                    updateRememberedCount();
+                });
+            });
+        }
+
+        function updateRememberedCount() {
+            rememberedCountElem.textContent = rememberedSet.size;
+        }
+
+        function flipAllCards() {
+            document.querySelectorAll('.card:not(.remembered)').forEach(card => {
+                card.classList.toggle('flipped');
+            });
+        }
+
+        function shuffleCards() {
+            for (let i = shuffledData.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledData[i], shuffledData[j]] = [shuffledData[j], shuffledData[i]];
+            }
+            currentPage = 1;
+            renderCards();
+        }
+
+        function resetAllCards() {
+            rememberedSet.clear();
+            document.querySelectorAll('.card').forEach(card => {
+                card.classList.remove('flipped');
+                card.classList.remove('remembered');
+            });
+            document.querySelectorAll('.remember-btn').forEach(btn => {
+                btn.classList.remove('remembered');
+            });
+            updateRememberedCount();
+            renderCards();
+        }
+
+        function goToPrevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderCards();
+            }
+        }
+
+        function goToNextPage() {
+            const maxPage = Math.ceil(shuffledData.length / PAGE_SIZE);
+            if (currentPage < maxPage) {
+                currentPage++;
+                renderCards();
+            }
+        }
+
+        flipAllBtn.addEventListener('click', flipAllCards);
+        shuffleBtn.addEventListener('click', shuffleCards);
+        resetAllBtn.addEventListener('click', resetAllCards);
+        prevPageBtn.addEventListener('click', goToPrevPage);
+        nextPageBtn.addEventListener('click', goToNextPage);
+
+        renderCards();
+    </script>
+</body>
+</html>
